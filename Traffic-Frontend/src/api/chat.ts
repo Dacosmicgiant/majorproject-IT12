@@ -1,58 +1,49 @@
 import { apiClient } from '../utils/api';
 import { API_CONFIG } from '../utils/constants';
-import type { ChatRequest, ChatResponse, ApiResponse } from './types';
+import type { ApiResponse, BackendType } from './types';
 
-/**
- * Chat API functions
- * Handles asking questions to the AI assistant
- */
+export interface ChatMessageRequest {
+  message: string;
+  conversationId?: string;
+  backend?: BackendType;
+}
 
-/**
- * Ask a question to the AI assistant
- * Can create a new conversation or continue an existing one
- */
-export async function askQuestion(
-  message: string, 
-  conversationId?: string
-): Promise<ApiResponse<ChatResponse>> {
-  const requestData: ChatRequest = {
-    message,
-    ...(conversationId && { conversation_id: conversationId })
+export interface ChatResponse {
+  message_id: string;
+  response: string;
+  conversation_id: string;
+  backend_used?: BackendType;
+  processing_time?: number;
+  // For RAG backend responses
+  source_documents?: Array<{
+    content: string;
+    metadata?: Record<string, any>;
+  }>;
+  explanation?: {
+    confidence_score?: number;
+    reasoning_steps?: string[];
+    sources_used?: string[];
   };
-  
-  return await apiClient.post<ChatResponse>(API_CONFIG.endpoints.ask, requestData);
 }
 
 /**
- * Helper function to send a message and handle the response
- * This combines the API call with common error handling
+ * Send a chat message to the AI assistant
+ * Supports both Gemini and RAG backends
  */
 export async function sendChatMessage(
-  message: string,
-  conversationId?: string
-): Promise<{
-  success: boolean;
-  response?: ChatResponse;
-  error?: string;
-}> {
-  try {
-    const apiResponse = await askQuestion(message, conversationId);
-    
-    if (apiResponse.success && apiResponse.data) {
-      return {
-        success: true,
-        response: apiResponse.data
-      };
-    } else {
-      return {
-        success: false,
-        error: apiResponse.error?.detail || "Failed to send message"
-      };
-    }
-  } catch (error: any) {
-    return {
-      success: false,
-      error: error.message || "Network error occurred"
-    };
-  }
+  message: string, 
+  conversationId?: string,
+  backend: BackendType = 'gemini'
+): Promise<ApiResponse<{ response: ChatResponse }>> {
+  
+  const requestBody: ChatMessageRequest = {
+    message,
+    conversationId,
+    backend
+  };
+
+  return apiClient.post<{ response: ChatResponse }>(
+    API_CONFIG.endpoints.ask, 
+    requestBody
+  );
 }

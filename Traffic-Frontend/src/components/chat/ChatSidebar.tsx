@@ -1,6 +1,6 @@
 import { useChat } from '../../hooks/useChat';
 import { useAuth } from '../../hooks/useAuth';
-import { useTheme } from '../../store/uiStore';
+import { useTheme, useBackend } from '../../store/uiStore';
 import ConversationItem from './ConversationItem';
 import Button from '../shared/Button';
 import LoadingSpinner from '../shared/LoadingSpinner';
@@ -11,7 +11,7 @@ interface ChatSidebarProps {
 
 /**
  * Chat sidebar component
- * Shows conversation list and user info
+ * Shows conversation list, backend selector, and user info
  */
 function ChatSidebar({ onClose }: ChatSidebarProps) {
   const { 
@@ -25,6 +25,7 @@ function ChatSidebar({ onClose }: ChatSidebarProps) {
   
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const { selectedBackend, setBackend } = useBackend();
 
   const handleDeleteConversation = async (conversationId: string) => {
     if (window.confirm('Are you sure you want to delete this conversation?')) {
@@ -49,6 +50,41 @@ function ChatSidebar({ onClose }: ChatSidebarProps) {
           >
             {theme === 'light' ? '🌙' : '☀️'}
           </button>
+        </div>
+
+        {/* Backend Selector */}
+        <div className="mb-4">
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            AI Backend
+          </label>
+          <div className="flex bg-gray-100 dark:bg-gray-700 rounded-lg p-1">
+            <button
+              onClick={() => setBackend('gemini')}
+              className={`flex-1 px-3 py-2 text-sm font-medium rounded-md transition-colors ${
+                selectedBackend === 'gemini'
+                  ? 'bg-white dark:bg-gray-600 text-blue-600 dark:text-blue-400 shadow-sm'
+                  : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
+              }`}
+            >
+              🤖 Gemini
+            </button>
+            <button
+              onClick={() => setBackend('rag')}
+              className={`flex-1 px-3 py-2 text-sm font-medium rounded-md transition-colors ${
+                selectedBackend === 'rag'
+                  ? 'bg-white dark:bg-gray-600 text-green-600 dark:text-green-400 shadow-sm'
+                  : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
+              }`}
+            >
+              🧠 RAG
+            </button>
+          </div>
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+            {selectedBackend === 'gemini' 
+              ? 'Using Google Gemini AI' 
+              : 'Using Local RAG Pipeline'
+            }
+          </p>
         </div>
         
         {/* New chat button */}

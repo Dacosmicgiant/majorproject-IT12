@@ -1,5 +1,8 @@
 // TypeScript interfaces that match the backend Pydantic models
 
+// Backend selection type
+export type BackendType = 'gemini' | 'rag';
+
 // User-related types
 export interface User {
   id: string;
@@ -47,17 +50,44 @@ export interface Message {
   content: string;
   timestamp: string;
   conversation_id: string;
+  // Add optional metadata field for backend info and additional data
+  metadata?: {
+    backend?: BackendType;
+    processing_time?: number;
+    explanation?: {
+      confidence_score?: number;
+      reasoning_steps?: string[];
+      sources_used?: string[];
+    };
+    sources?: Array<{
+      content: string;
+      metadata?: Record<string, any>;
+    }>;
+  };
 }
 
 export interface ChatRequest {
   message: string;
   conversation_id?: string;
+  backend?: BackendType; // Add backend selection
 }
 
 export interface ChatResponse {
   response: string;
   conversation_id: string;
   message_id: string;
+  backend_used?: BackendType; // Add info about which backend was used
+  processing_time?: number;
+  // For RAG backend responses
+  source_documents?: Array<{
+    content: string;
+    metadata?: Record<string, any>;
+  }>;
+  explanation?: {
+    confidence_score?: number;
+    reasoning_steps?: string[];
+    sources_used?: string[];
+  };
 }
 
 // API Response types
@@ -97,6 +127,7 @@ export interface UIState {
   theme: "light" | "dark";
   sidebarOpen: boolean;
   notifications: Notification[];
+  selectedBackend: BackendType; // Add backend selection
 }
 
 export interface Notification {
@@ -104,4 +135,21 @@ export interface Notification {
   type: "success" | "error" | "warning" | "info";
   message: string;
   duration?: number;
+}
+
+// Health check response that includes backend status
+export interface HealthCheckResponse {
+  overall_status: 'healthy' | 'degraded' | 'error';
+  backends?: {
+    gemini: {
+      status: 'available' | 'unavailable' | 'error';
+      response_time?: number;
+    };
+    rag: {
+      status: 'available' | 'unavailable' | 'error';
+      response_time?: number;
+      pipeline_status?: string;
+    };
+  };
+  timestamp: string;
 }

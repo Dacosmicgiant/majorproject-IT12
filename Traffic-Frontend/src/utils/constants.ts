@@ -52,5 +52,6 @@ export const UI_CONFIG = {
 export const STORAGE_KEYS = {
   authToken: "traffic_ai_token",
   theme: "traffic_ai_theme",
-  user: "traffic_ai_user"
+  user: "traffic_ai_user",
+  backend: "traffic_ai_backend"
 } as const;

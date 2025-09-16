@@ -1,6 +1,6 @@
 import { useChatStore } from '../store/chatStore';
 import { useAuthStore } from '../store/authStore';
-import { useNotifications } from '../store/uiStore';
+import { useNotifications, useBackend } from '../store/uiStore';
 import { 
   loadConversationsList, 
   loadConversationWithMessages, 
@@ -11,12 +11,13 @@ import { type Message } from '../api/types';
 
 /**
  * Custom hook for chat operations
- * Combines chat API calls with state management
+ * Combines chat API calls with state management and backend selection
  */
 export function useChat() {
   const chatStore = useChatStore();
   const { isAuthenticated } = useAuthStore();
   const { addNotification } = useNotifications();
+  const { selectedBackend } = useBackend();
 
   // Clear chat data when user logs out
   if (!isAuthenticated && chatStore.conversations.length > 0) {
@@ -70,7 +71,7 @@ export function useChat() {
   };
 
   /**
-   * Send a message to the AI assistant
+   * Send a message to the AI assistant using the selected backend
    */
   const sendMessage = async (message: string, conversationId?: string): Promise<void> => {
     // Add user message to UI immediately
@@ -86,29 +87,39 @@ export function useChat() {
     chatStore.setTyping(true);
 
     try {
-      const result = await sendChatMessage(message, conversationId);
+      // Pass the selected backend to the API call
+      const result = await sendChatMessage(message, conversationId, selectedBackend);
       
-      if (result.success && result.response) {
+      if (result.success && result.data?.response) {
+        const responseData = result.data.response;
+        
         // Update user message with real conversation ID
         const updatedUserMessage: Message = {
           ...userMessage,
-          conversation_id: result.response.conversation_id
+          conversation_id: responseData.conversation_id
         };
 
-        // Add AI response
+        // Add AI response with backend metadata
         const aiMessage: Message = {
-          id: result.response.message_id,
+          id: responseData.message_id,
           role: 'assistant',
-          content: result.response.response,
+          content: responseData.response,
           timestamp: new Date().toISOString(),
-          conversation_id: result.response.conversation_id
+          conversation_id: responseData.conversation_id,
+          // Add metadata about which backend was used and additional info
+          metadata: {
+            backend: responseData.backend_used || selectedBackend,
+            processing_time: responseData.processing_time,
+            ...(responseData.explanation && { explanation: responseData.explanation }),
+            ...(responseData.source_documents && { sources: responseData.source_documents })
+          }
         };
 
         // If this was a new conversation, update current conversation
         if (!conversationId) {
           // This means we created a new conversation
           chatStore.setCurrentConversation({
-            id: result.response.conversation_id,
+            id: responseData.conversation_id,
             title: message.slice(0, 50) + (message.length > 50 ? '...' : ''),
             user_id: 'current_user', // Will be populated properly
             created_at: new Date().toISOString(),
@@ -121,14 +132,25 @@ export function useChat() {
           chatStore.addMessage(aiMessage);
         }
 
+        // Show notification about which backend was used
+        if (responseData.backend_used) {
+          const backendName = responseData.backend_used === 'rag' ? 'RAG' : 'Gemini';
+          addNotification({
+            type: 'info',
+            message: `Response from ${backendName} backend${responseData.processing_time ? ` (${responseData.processing_time}ms)` : ''}`,
+            duration: 3000
+          });
+        }
+
         // Reload conversations list to get updated data
         await loadConversations();
         
       } else {
-        chatStore.setError(result.error || 'Failed to send message');
+        const errorMessage = result.error?.detail || 'Failed to send message';
+        chatStore.setError(errorMessage);
         addNotification({
           type: 'error',
-          message: result.error || 'Failed to send message'
+          message: errorMessage
         });
       }
     } catch (error) {
@@ -191,6 +213,7 @@ export function useChat() {
     isLoading: chatStore.isLoading,
     isTyping: chatStore.isTyping,
     error: chatStore.error,
+    selectedBackend, // Expose current backend selection
     
     // Actions
     loadConversations,

@@ -3,14 +3,23 @@ import { persist } from 'zustand/middleware';
 import type { UIState, Notification } from '../api/types';
 import { STORAGE_KEYS, UI_CONFIG } from '../utils/constants';
 
+// Add backend type
+export type BackendType = 'gemini' | 'rag';
+
 /**
  * UI store using Zustand
- * Manages theme, sidebar, notifications, and other UI state
+ * Manages theme, sidebar, notifications, backend selection, and other UI state
  */
 interface UIStore extends UIState {
+  // Backend selection
+  selectedBackend: BackendType;
+  
   // Theme actions
   toggleTheme: () => void;
   setTheme: (theme: "light" | "dark") => void;
+  
+  // Backend actions
+  setBackend: (backend: BackendType) => void;
   
   // Sidebar actions
   toggleSidebar: () => void;
@@ -29,6 +38,12 @@ export const useUIStore = create<UIStore>()(
       theme: UI_CONFIG.defaultTheme,
       sidebarOpen: true,
       notifications: [],
+      selectedBackend: 'gemini', // Default to Gemini
+
+      // Backend management
+      setBackend: (backend: BackendType) => {
+        set({ selectedBackend: backend });
+      },
 
       // Theme management
       toggleTheme: () => {
@@ -86,10 +101,11 @@ export const useUIStore = create<UIStore>()(
     }),
     {
       name: STORAGE_KEYS.theme, // localStorage key for persistence
-      // Only persist theme and sidebar preference
+      // Persist theme, sidebar preference, and backend selection
       partialize: (state) => ({ 
         theme: state.theme,
-        sidebarOpen: state.sidebarOpen 
+        sidebarOpen: state.sidebarOpen,
+        selectedBackend: state.selectedBackend
       }),
       // Initialize theme on page load
       onRehydrateStorage: () => (state) => {
@@ -108,6 +124,14 @@ export const useTheme = () => {
     theme: store.theme,
     toggleTheme: store.toggleTheme,
     setTheme: store.setTheme
+  };
+};
+
+export const useBackend = () => {
+  const store = useUIStore();
+  return {
+    selectedBackend: store.selectedBackend,
+    setBackend: store.setBackend
   };
 };
 
