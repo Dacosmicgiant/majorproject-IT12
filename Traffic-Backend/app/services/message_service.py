@@ -49,6 +49,7 @@ class MessageService:
     async def get_conversation_messages(self, conversation_id: str) -> List[MessageResponse]:
         """
         Get all messages for a specific conversation, ordered by timestamp.
+        Includes explainable AI data when available.
         
         Args:
             conversation_id: MongoDB ObjectId as string
@@ -101,6 +102,33 @@ class MessageService:
             logger.error(f"Error getting conversation history for AI: {e}")
             return []
 
+    async def get_message_by_id(self, message_id: str) -> Optional[MessageResponse]:
+        """
+        Get a specific message by its ID.
+        Includes explainable AI data if available.
+        
+        Args:
+            message_id: MongoDB ObjectId as string
+            
+        Returns:
+            Message data or None if not found
+        """
+        try:
+            if not ObjectId.is_valid(message_id):
+                return None
+                
+            message = await self.messages_collection.find_one(
+                {"_id": ObjectId(message_id)}
+            )
+            
+            if message:
+                return self._convert_to_response(message)
+            return None
+            
+        except Exception as e:
+            logger.error(f"Error getting message {message_id}: {e}")
+            return None
+
     async def delete_conversation_messages(self, conversation_id: str) -> int:
         """
         Delete all messages for a conversation.
@@ -139,5 +167,7 @@ class MessageService:
             role=message_dict["role"],
             content=message_dict["content"],
             timestamp=message_dict["timestamp"],
-            conversation_id=message_dict["conversation_id"]
+            conversation_id=message_dict["conversation_id"],
+            ai_service=message_dict.get("ai_service"),
+            explainable_ai_data=message_dict.get("explainable_ai_data")
         )

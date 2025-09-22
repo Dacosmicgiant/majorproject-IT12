@@ -2,6 +2,7 @@ import { useChat } from '../../hooks/useChat';
 import { useAuth } from '../../hooks/useAuth';
 import { useTheme } from '../../store/uiStore';
 import ConversationItem from './ConversationItem';
+import SimpleAIToggle from './SimpleAIToggle';
 import Button from '../shared/Button';
 import LoadingSpinner from '../shared/LoadingSpinner';
 
@@ -11,16 +12,18 @@ interface ChatSidebarProps {
 
 /**
  * Chat sidebar component
- * Shows conversation list and user info
+ * Shows conversation list, simple AI service selection, and user info
  */
 function ChatSidebar({ onClose }: ChatSidebarProps) {
   const { 
     conversations, 
     currentConversation, 
     isLoading,
+    selectedAIService,
     startNewConversation, 
     selectConversation, 
-    removeConversation 
+    removeConversation,
+    setSelectedAIService
   } = useChat();
   
   const { user, logout } = useAuth();
@@ -54,11 +57,18 @@ function ChatSidebar({ onClose }: ChatSidebarProps) {
         {/* New chat button */}
         <Button
           onClick={startNewConversation}
-          className="w-full"
+          className="w-full mb-4"
           variant="outline"
         >
           + New Conversation
         </Button>
+        
+        {/* Simple AI Service Toggle */}
+        <SimpleAIToggle
+          selectedService={selectedAIService}
+          onServiceChange={setSelectedAIService}
+          disabled={isLoading}
+        />
       </div>
 
       {/* Conversations list */}

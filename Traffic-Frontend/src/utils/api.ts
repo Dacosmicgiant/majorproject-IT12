@@ -10,10 +10,10 @@ class ApiClient {
   private client: AxiosInstance;
 
   constructor() {
-    // Create axios instance with base configuration
+    // Create axios instance with base configuration (NO TIMEOUT)
     this.client = axios.create({
       baseURL: API_CONFIG.baseURL,
-      timeout: API_CONFIG.timeout,
+      timeout: 0, // No timeout - wait indefinitely
       headers: {
         'Content-Type': 'application/json',
       },
@@ -148,7 +148,10 @@ class ApiClient {
     let errorMessage = "An unexpected error occurred";
     let statusCode = 500;
 
-    if (error.response) {
+    if (error.code === 'ECONNABORTED') {
+      // This should not happen anymore since we removed timeout
+      errorMessage = "Request was aborted. Please check if the backend is running.";
+    } else if (error.response) {
       // Server responded with error status
       errorMessage = error.response.data?.detail || error.response.statusText;
       statusCode = error.response.status;

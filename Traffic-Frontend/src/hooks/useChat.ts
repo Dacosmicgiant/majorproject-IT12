@@ -6,8 +6,8 @@ import {
   loadConversationWithMessages, 
   deleteConversation 
 } from '../api/conversations';
-import { sendChatMessage } from '../api/chat';
-import { type Message } from '../api/types';
+import { sendChatMessage, loadAIServices } from '../api/chat';
+import { type Message, type AIService } from '../api/types';
 
 /**
  * Custom hook for chat operations
@@ -22,6 +22,39 @@ export function useChat() {
   if (!isAuthenticated && chatStore.conversations.length > 0) {
     chatStore.clearChat();
   }
+
+  /**
+   * Load available AI services
+   */
+  const loadAIServicesData = async (): Promise<void> => {
+    try {
+      const result = await loadAIServices();
+      
+      if (result.success && result.services) {
+        chatStore.setAvailableServices(result.services.available_services);
+        
+        // Set default service if none selected or current selection not available
+        const availableIds = result.services.available_services.map(s => s.id);
+        if (!availableIds.includes(chatStore.selectedAIService)) {
+          chatStore.setSelectedAIService(result.services.default_service);
+        }
+      } else {
+        console.warn('Failed to load AI services:', result.error);
+        // Set fallback services
+        chatStore.setAvailableServices([
+          {
+            id: 'gemini',
+            name: 'Gemini AI',
+            description: 'Google\'s Gemini AI model',
+            features: ['Fast responses', 'General knowledge'],
+            explainable_ai: false
+          }
+        ]);
+      }
+    } catch (error) {
+      console.error('Error loading AI services:', error);
+    }
+  };
 
   /**
    * Load all conversations for the current user
@@ -86,22 +119,26 @@ export function useChat() {
     chatStore.setTyping(true);
 
     try {
-      const result = await sendChatMessage(message, conversationId);
+      // Use the selected AI service
+      const result = await sendChatMessage(message, conversationId, chatStore.selectedAIService);
       
       if (result.success && result.response) {
         // Update user message with real conversation ID
         const updatedUserMessage: Message = {
           ...userMessage,
+          id: `user-${result.response.message_id}-prev`, // Create a proper ID
           conversation_id: result.response.conversation_id
         };
 
-        // Add AI response
+        // Create AI response message with all the data from the backend
         const aiMessage: Message = {
           id: result.response.message_id,
           role: 'assistant',
           content: result.response.response,
           timestamp: new Date().toISOString(),
-          conversation_id: result.response.conversation_id
+          conversation_id: result.response.conversation_id,
+          ai_service: result.response.ai_service_used,
+          explainable_ai_data: result.response.explainable_ai_data || undefined
         };
 
         // If this was a new conversation, update current conversation
@@ -123,6 +160,15 @@ export function useChat() {
 
         // Reload conversations list to get updated data
         await loadConversations();
+        
+        // Show notification for explainable AI data
+        if (result.response.explainable_ai_data) {
+          addNotification({
+            type: 'info',
+            message: 'Response includes detailed AI analysis data',
+            duration: 3000
+          });
+        }
         
       } else {
         chatStore.setError(result.error || 'Failed to send message');
@@ -184,6 +230,18 @@ export function useChat() {
     await loadConversation(conversationId);
   };
 
+  /**
+   * Set the selected AI service
+   */
+  const setSelectedAIService = (service: AIService): void => {
+    chatStore.setSelectedAIService(service);
+    addNotification({
+      type: 'info',
+      message: `Switched to ${service === 'custom' ? 'Custom LLM' : 'Gemini AI'}`,
+      duration: 2000
+    });
+  };
+
   return {
     // State
     conversations: chatStore.conversations,
@@ -191,14 +249,18 @@ export function useChat() {
     isLoading: chatStore.isLoading,
     isTyping: chatStore.isTyping,
     error: chatStore.error,
+    selectedAIService: chatStore.selectedAIService,
+    availableServices: chatStore.availableServices,
     
     // Actions
     loadConversations,
     loadConversation,
+    loadAIServicesData,
     sendMessage,
     removeConversation,
     startNewConversation,
     selectConversation,
+    setSelectedAIService,
     clearError: chatStore.clearError
   };
 }

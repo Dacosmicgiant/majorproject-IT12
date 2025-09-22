@@ -3,10 +3,10 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from app.services.database import get_database
 from app.services.conversation_service import ConversationService
 from app.services.message_service import MessageService
-from app.services.dependencies import get_current_active_user  # Add this import
+from app.services.dependencies import get_current_active_user
 from app.models.conversation import ConversationCreate, ConversationResponse
 from app.models.message import MessageResponse
-from app.models.user import UserResponse  # Add this import
+from app.models.user import UserResponse
 from typing import List
 import logging
 
@@ -19,7 +19,7 @@ router = APIRouter(prefix="/conversations", tags=["conversations"])
 @router.post("/", response_model=ConversationResponse, status_code=status.HTTP_201_CREATED)
 async def create_conversation(
     conversation: ConversationCreate,
-    current_user: UserResponse = Depends(get_current_active_user),  # Add authentication
+    current_user: UserResponse = Depends(get_current_active_user),
     db: AsyncIOMotorDatabase = Depends(get_database)
 ):
     """
@@ -35,7 +35,7 @@ async def create_conversation(
         # Override user_id with authenticated user's ID
         conversation_data = ConversationCreate(
             title=conversation.title,
-            user_id=current_user.id  # Use authenticated user's ID
+            user_id=current_user.id
         )
         
         new_conversation = await conversation_service.create_conversation(conversation_data)
@@ -53,7 +53,7 @@ async def create_conversation(
 
 @router.get("/", response_model=List[ConversationResponse])
 async def get_conversations(
-    current_user: UserResponse = Depends(get_current_active_user),  # Add authentication
+    current_user: UserResponse = Depends(get_current_active_user),
     db: AsyncIOMotorDatabase = Depends(get_database)
 ):
     """
@@ -64,7 +64,7 @@ async def get_conversations(
     """
     try:
         conversation_service = ConversationService(db)
-        conversations = await conversation_service.get_all_conversations(current_user.id)  # Use authenticated user's ID
+        conversations = await conversation_service.get_all_conversations(current_user.id)
         
         logger.info(f"Retrieved {len(conversations)} conversations for user {current_user.email}")
         return conversations
@@ -80,7 +80,7 @@ async def get_conversations(
 @router.get("/{conversation_id}", response_model=ConversationResponse)
 async def get_conversation(
     conversation_id: str,
-    current_user: UserResponse = Depends(get_current_active_user),  # Add authentication
+    current_user: UserResponse = Depends(get_current_active_user),
     db: AsyncIOMotorDatabase = Depends(get_database)
 ):
     """
@@ -111,7 +111,7 @@ async def get_conversation(
         return conversation
         
     except HTTPException:
-        raise  # Re-raise HTTP exceptions as-is
+        raise
     except Exception as e:
         logger.error(f"Failed to get conversation {conversation_id}: {e}")
         raise HTTPException(
@@ -123,7 +123,7 @@ async def get_conversation(
 @router.get("/{conversation_id}/messages", response_model=List[MessageResponse])
 async def get_conversation_messages(
     conversation_id: str,
-    current_user: UserResponse = Depends(get_current_active_user),  # Add authentication
+    current_user: UserResponse = Depends(get_current_active_user),
     db: AsyncIOMotorDatabase = Depends(get_database)
 ):
     """
@@ -132,6 +132,8 @@ async def get_conversation_messages(
     - **conversation_id**: MongoDB ObjectId of the conversation
     
     Returns messages ordered chronologically (oldest first).
+    Messages from custom LLM include complete explainable AI data.
+    
     Requires authentication: Include JWT token in Authorization header.
     """
     try:
@@ -152,7 +154,7 @@ async def get_conversation_messages(
                 detail="Access denied: This conversation doesn't belong to you"
             )
         
-        # Get messages
+        # Get messages (includes explainable AI data automatically)
         message_service = MessageService(db)
         messages = await message_service.get_conversation_messages(conversation_id)
         
@@ -160,7 +162,7 @@ async def get_conversation_messages(
         return messages
         
     except HTTPException:
-        raise  # Re-raise HTTP exceptions as-is
+        raise
     except Exception as e:
         logger.error(f"Failed to get messages for conversation {conversation_id}: {e}")
         raise HTTPException(
@@ -172,13 +174,16 @@ async def get_conversation_messages(
 @router.delete("/{conversation_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_conversation(
     conversation_id: str,
-    current_user: UserResponse = Depends(get_current_active_user),  # Add authentication
+    current_user: UserResponse = Depends(get_current_active_user),
     db: AsyncIOMotorDatabase = Depends(get_database)
 ):
     """
-    Delete a conversation and all its messages (only if it belongs to the authenticated user).
+    Delete a conversation and all its messages (including explainable AI data).
     
     - **conversation_id**: MongoDB ObjectId of the conversation
+    
+    This will delete the conversation and all associated messages.
+    Since explainable AI data is stored in messages, it gets automatically deleted too.
     
     Requires authentication: Include JWT token in Authorization header.
     """
@@ -200,7 +205,7 @@ async def delete_conversation(
                 detail="Access denied: This conversation doesn't belong to you"
             )
         
-        # Delete all messages first
+        # Delete all messages (includes explainable AI data automatically)
         message_service = MessageService(db)
         deleted_messages = await message_service.delete_conversation_messages(conversation_id)
         
@@ -216,10 +221,10 @@ async def delete_conversation(
                 detail="Failed to delete conversation"
             )
         
-        logger.info(f"Deleted conversation {conversation_id} and {deleted_messages} messages for user {current_user.email}")
+        logger.info(f"Deleted conversation {conversation_id} and {deleted_messages} messages (including explainable AI data) for user {current_user.email}")
         
     except HTTPException:
-        raise  # Re-raise HTTP exceptions as-is
+        raise
     except Exception as e:
         logger.error(f"Failed to delete conversation {conversation_id}: {e}")
         raise HTTPException(

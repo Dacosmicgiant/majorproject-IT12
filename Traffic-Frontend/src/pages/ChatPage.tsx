@@ -20,7 +20,9 @@ function ChatPage() {
     isLoading,
     isTyping,
     error,
+    selectedAIService,
     loadConversations,
+    loadAIServicesData,
     sendMessage,
     startNewConversation
   } = useChat();
@@ -43,9 +45,16 @@ function ChatPage() {
     () => inputRef.current?.focus()
   );
 
-  // Load conversations on component mount
+  // Load conversations and AI services on component mount
   useEffect(() => {
-    loadConversations();
+    const initializeChat = async () => {
+      await Promise.all([
+        loadConversations(),
+        loadAIServicesData()
+      ]);
+    };
+    
+    initializeChat();
   }, []);
 
   // Auto-scroll to bottom when new messages arrive
@@ -142,8 +151,11 @@ function ChatPage() {
                   <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
                     Ready to Help!
                   </h3>
-                  <p className="text-gray-600 dark:text-gray-300 max-w-md mx-auto">
+                  <p className="text-gray-600 dark:text-gray-300 max-w-md mx-auto mb-4">
                     Ask me anything about Indian traffic laws, fines, license procedures, or Motor Vehicle Act regulations.
+                  </p>
+                  <p className="text-sm text-blue-600 dark:text-blue-400">
+                    Currently using: {selectedAIService === 'custom' ? '🧠 Custom LLM (with XAI)' : '🤖 Gemini AI'}
                   </p>
                 </div>
               ) : (
@@ -185,6 +197,7 @@ function ChatPage() {
                   I'm here to help you understand Indian traffic laws and regulations. 
                   Ask me about fines, license procedures, Motor Vehicle Act, or any traffic-related questions.
                 </p>
+                
                 <div className="text-left bg-white dark:bg-gray-800 rounded-lg p-4 shadow-sm">
                   <h4 className="font-medium text-gray-900 dark:text-white mb-2">
                     Try asking:

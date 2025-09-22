@@ -17,7 +17,9 @@ export const API_CONFIG = {
     me: "/auth/me",
     
     // Chat endpoints
+    chat: "/chat",
     ask: "/chat/ask",
+    aiServices: "/chat/ai-services",
     
     // Conversation endpoints
     conversations: "/conversations",
@@ -52,5 +54,6 @@ export const UI_CONFIG = {
 export const STORAGE_KEYS = {
   authToken: "traffic_ai_token",
   theme: "traffic_ai_theme",
-  user: "traffic_ai_user"
+  user: "traffic_ai_user",
+  chatPreferences: "traffic_ai_chat_prefs"
 } as const;
